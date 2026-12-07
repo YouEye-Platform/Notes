@@ -177,5 +177,25 @@
     "uxChecklistCompleted": "Elemento {number} completado",
     "uxChecklistItem": "Elemento de la lista {number}",
     "uxRemoveChecklistItem": "Quitar el elemento {number} de la lista"
+  },
+  "shell": {
+    "navLabel": "Principal",
+    "home": "Inicio",
+    "apps": "Apps",
+    "timeline": "Cronología",
+    "you": "Tú",
+    "youWithUnread": "Tú, {count, plural, one {# notificación sin leer} other {# notificaciones sin leer}}",
+    "close": "Cerrar",
+    "admin": "Administrador",
+    "notifications": "Notificaciones",
+    "settings": "Ajustes",
+    "appSettings": "Ajustes de la app",
+    "theme": "Tema",
+    "themeLight": "Claro",
+    "themeDark": "Oscuro",
+    "themeSystem": "Sistema",
+    "signOut": "Cerrar sesión",
+    "appList": "Lista de apps",
+    "appListUnavailable": "La lista de apps no está disponible ahora."
   }
 }

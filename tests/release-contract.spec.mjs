@@ -37,7 +37,6 @@ function prepare(directories, env = {}) {
 test("source-owned build contract uses the supported unsigned standalone profile", () => {
   assert.equal(manifest.schema, "youeye.build.v1");
   assert.equal(manifest.component, "notes");
-  assert.equal(manifest.executor.id, "koshka-lxc-625-v1");
   assert.equal(manifest.build_kind, "next-standalone");
   assert.equal(manifest.entrypoint, ".youeye/build/app");
   assert.equal(manifest.network.mode, "deny");

@@ -11,12 +11,8 @@ Development build entrypoints do not publish, accept credentials, or establish
 Stable trust. A public publication requires a separately reviewed
 source identity and curated baseline.
 
-The build manifest identifies the existing supported `koshka-lxc-625-v1`
-executor. Executor selection is an Alex/Infra boundary: this product neither
-creates executor identities nor makes an infrastructure trust assertion.
 `release-manifest.json` uses the product-local release-metadata format only;
-it is source-bound product metadata, not an Infra manifest or replacement for
-Infra validation or publication records.
+it is source-bound product metadata.
 
 A release binds the source git tree, the release version and the SHA-256 digest
 of every asset in `product-release.json`. Promotion to another channel copies

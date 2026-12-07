@@ -19,8 +19,16 @@ let _jwtSecretCached: Uint8Array | null = null;
 /** Initialize the session module with the app ID. Call once per context. */
 export function initSession(appId: string): void {
   _appId = appId;
-  // Avoid double-prefixing: "ye-wiki" → "ye-wiki-session", not "ye-ye-wiki-session"
-  _cookieName = appId.startsWith("ye-") ? `${appId}-session` : `ye-${appId}-session`;
+  _cookieName = sessionCookieName(appId);
+}
+
+/**
+ * The session cookie for an app id, the middleware's rule: "ye-wiki" → "ye-wiki-session" (no double prefix),
+ * "wiki" → "ye-wiki-session". The sign-in and sign-out routes use it with their own appId, so they never depend on
+ * initSession() or YOUEYE_APP_ID having been set in their runtime.
+ */
+export function sessionCookieName(appId: string): string {
+  return appId.startsWith("ye-") ? `${appId}-session` : `ye-${appId}-session`;
 }
 
 /** Derive cookie name — uses initSession value, falls back to YOUEYE_APP_ID env var */
@@ -93,7 +101,7 @@ export async function getSession(appId?: string): Promise<SessionPayload | null>
   const cookieStore = await cookies();
   let name: string;
   if (appId) {
-    name = appId.startsWith("ye-") ? `${appId}-session` : `ye-${appId}-session`;
+    name = sessionCookieName(appId);
   } else {
     name = resolveCookieName();
   }
@@ -114,15 +122,26 @@ export async function getSession(appId?: string): Promise<SessionPayload | null>
     // Older installations create this table on their first notification.
     if (!error || typeof error !== 'object' || !('code' in error) || error.code !== '42P01') return null;
   }
+  return (await checkIdentitySession(session)) === "live" ? session : null;
+}
+
+/**
+ * Whether the YouEye ID session behind an app session is still live: "live"
+ * (YouEye ID answers 204), "ended" (401: signed out, expired or revoked), or
+ * "unknown" (malformed session, no client configuration, or no answer).
+ */
+export async function checkIdentitySession(session: SessionPayload): Promise<"live" | "ended" | "unknown"> {
+  if (!session.identitySessionId || !session.userId || !Number.isSafeInteger(session.iat) || Number(session.iat) <= 0) return "unknown";
   const identityBase = process.env.IDENTITY_INTERNAL_URL || process.env.IDENTITY_URL;
   const clientId = process.env.IDENTITY_CLIENT_ID;
   const clientSecret = process.env.IDENTITY_CLIENT_SECRET;
-  if (!identityBase || !clientId || !clientSecret) return null;
+  if (!identityBase || !clientId || !clientSecret) return "unknown";
   try {
     const check = await fetch(`${identityBase}/identity/session/check`, {
       headers: { 'x-youeye-expected-sub': session.userId, 'x-youeye-expected-sid': session.identitySessionId, 'x-youeye-session-issued-at': String(session.iat), 'x-youeye-client-id': clientId, 'x-youeye-client-secret': clientSecret },
       cache: 'no-store', signal: AbortSignal.timeout(5000),
     });
-    return check.status === 204 ? session : null;
-  } catch { return null; }
+    if (check.status === 204) return "live";
+    return check.status === 401 ? "ended" : "unknown";
+  } catch { return "unknown"; }
 }

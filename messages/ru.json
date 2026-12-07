@@ -177,5 +177,25 @@
     "uxChecklistCompleted": "Пункт {number} выполнен",
     "uxChecklistItem": "Пункт списка {number}",
     "uxRemoveChecklistItem": "Удалить пункт списка {number}"
+  },
+  "shell": {
+    "navLabel": "Основное меню",
+    "home": "Главная",
+    "apps": "Приложения",
+    "timeline": "Хроника",
+    "you": "Вы",
+    "youWithUnread": "Вы, {count, plural, one {# непрочитанное уведомление} few {# непрочитанных уведомления} many {# непрочитанных уведомлений} other {# непрочитанного уведомления}}",
+    "close": "Закрыть",
+    "admin": "Администратор",
+    "notifications": "Уведомления",
+    "settings": "Настройки",
+    "appSettings": "Настройки приложения",
+    "theme": "Тема",
+    "themeLight": "Светлая",
+    "themeDark": "Тёмная",
+    "themeSystem": "Системная",
+    "signOut": "Выйти",
+    "appList": "Список приложений",
+    "appListUnavailable": "Список приложений сейчас недоступен."
   }
 }

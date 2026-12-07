@@ -121,6 +121,7 @@ test('middleware protects private surfaces, exact public boundaries and missing-
   let checked = 0;
   const { createCanvasMiddleware } = load('src/lib/middleware/index.ts', {
     jose: { jwtVerify: async () => ({ payload: { userId: 'actor', identitySessionId: 'sid', iat: 100 } }) },
+    '../security/same-origin': load('src/lib/security/same-origin.ts'),
   }, { process: { env }, fetch: async () => { checked++; return new Response(null, { status: 204 }); } });
   const middleware = createCanvasMiddleware({ appId: 'ye-example', publicRoutes: ['/shared/'] });
   let cookie;

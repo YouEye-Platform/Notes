@@ -10,7 +10,7 @@
 
 import { chromium, type Browser, type Page } from "playwright";
 
-const NOTES_URL = "https://notes.devvm.test";
+const NOTES_URL = "https://notes.example.test";
 const CDP_ENDPOINT = "http://localhost:9222";
 
 let browser: Browser;
