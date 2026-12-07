@@ -6,7 +6,7 @@
  *
  * The one piece of the universal header that legitimately differs per app:
  * the top-left logo/wordart. Branding data arrives via
- * `HeaderConfig.navigation.self` (Plan 4 Phase 0).
+ * `HeaderConfig.navigation.self`.
  */
 
 "use client";

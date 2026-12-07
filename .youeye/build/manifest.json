@@ -11,10 +11,6 @@
     }
   ],
   "submodules": [],
-  "executor": {
-    "id": "koshka-lxc-625-v1",
-    "digest": "92f4846683a50b2547e0bbf7c368ae1f34a1ed7388e6ebd6dfedc4770f8909cc"
-  },
   "build_kit": {
     "id": "youeye-web-build-kit",
     "digest": "979bc1f33168ba2b8129c695d51e083f106d58e8c46e6c839580fa4c927bb432"

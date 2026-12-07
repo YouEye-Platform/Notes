@@ -4,7 +4,7 @@ import Link from "next/link";
 /**
  * AppHeader — the universal YouEye header, identical across the UI, Settings,
  * and every native app. The ONLY thing that differs per app is the top-left
- * logo/wordart (Plan 4 D-H1), and that difference is data-driven, not code:
+ * logo/wordart, and that difference is data-driven, not code:
  * branding arrives via `HeaderConfig.navigation.self`.
  *
  * Server component. Fetches session + header config, then renders:
@@ -31,7 +31,8 @@ import { NotificationBell } from "./notification-bell";
 import { UserMenu } from "./user-menu";
 import { HomeButton } from "./home-button";
 import { BrandedAppTitle } from "./branded-app-title";
-import { MobileAccountSheet } from "./mobile-account-sheet";
+import { PhoneBar } from "./phone-bar";
+import { phonePlaces } from "./youeye-links";
 import type { PlatformMenuItem, SelfBranding } from "../../types";
 import * as LucideIcons from "lucide-react";
 
@@ -42,6 +43,11 @@ function kebabToPascal(s: string): string {
 interface NavItem {
   label: string;
   href: string;
+  /** On a phone the app's places sit in YouEye's floating bar, icons only: a Lucide icon name in
+   *  kebab-case (e.g. "sticky-note"). Places without one stay off the bar. */
+  icon?: string;
+  /** The app's main action (e.g. a new note): a filled circle in the bar. */
+  primary?: boolean;
 }
 
 interface AppMenuItem {
@@ -57,7 +63,7 @@ interface AppHeaderProps {
   appName: string;
   /** Icon element rendered next to the app name (fallback when no custom icon) */
   appIcon: React.ReactNode;
-  /** Navigation items shown in the centered slot (desktop only) */
+  /** The app's places: the centered slot on a desktop, the floating bar on a phone (with an icon) */
   navItems?: NavItem[];
   /** App-specific items in the account menu dropdown */
   appMenuItems?: AppMenuItem[];
@@ -100,8 +106,8 @@ export async function AppHeader({
     ...(appSettingsUrl ? [{ label: translateInterface("mda645334193e"), icon: "Sliders", href: appSettingsUrl }] : []),
   ];
 
-  // Per-app branding (Plan 4 Phase 0). The full app list is stripped from
-  // service calls (E1 security fix); each native app receives ONLY its own
+  // Per-app branding. The full app list is stripped from
+  // service calls (app-list security fix); each native app receives ONLY its own
   // branding via `navigation.self`, which is what restores the logo/wordart.
   const self: SelfBranding | null = headerConfig?.navigation?.self ?? null;
   const displayMode = self?.header_display_mode ?? "logo-text";
@@ -137,6 +143,15 @@ export async function AppHeader({
       : `${uiBaseUrl}${brandingFontUrl}`
     : null;
 
+  // On a phone: the app's places with icons, in YouEye's floating bar (two or more; else only
+  // YouEye's button, in the corner).
+  const places = phonePlaces(navItems, (name) => {
+    const Icon = (LucideIcons as Record<string, unknown>)[kebabToPascal(name)];
+    if (Icon == null) return null;
+    const PlaceIcon = Icon as React.ComponentType<{ className?: string }>;
+    return <PlaceIcon />;
+  });
+
   const centerContent = children ?? (
     navItems && navItems.length > 0 ? (
       <nav className="hidden md:flex items-center justify-center gap-1">
@@ -152,11 +167,9 @@ export async function AppHeader({
       </nav>
     ) : null);
 
-  const mobileNavItems = navItems && navItems.length > 0 ? navItems : [{ label: displayName, href: "/" }];
-
   return (
     <>
-      <header className="ye-mobile-top-header sticky top-0 z-50 grid h-14 grid-cols-[minmax(0,1fr)_minmax(0,640px)_minmax(0,1fr)] items-center gap-3 border-b border-border/40 bg-background/95 px-4 backdrop-blur-md">
+      <header className="ye-mobile-top-header sticky top-0 z-50 grid h-14 max-[640px]:h-12 grid-cols-[minmax(0,1fr)_minmax(0,640px)_minmax(0,1fr)] items-center gap-3 border-b border-border/40 bg-background/95 px-4 backdrop-blur-md">
         <Link
           href="/"
           className="flex min-w-0 items-center justify-start gap-2 font-semibold text-foreground hover:text-foreground/80 transition-colors"
@@ -194,30 +207,17 @@ export async function AppHeader({
         </div>
       </header>
 
-      <div className="ye-mobile-shell-only fixed inset-x-0 bottom-0 z-50 items-center gap-2 border-t border-border/60 bg-background/95 px-2 py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] backdrop-blur-xl">
-        <nav className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
-          {mobileNavItems.map((item) => (
-            <a
-              key={`${item.href}-${item.label}`}
-              href={item.href}
-              className="inline-flex h-12 min-w-12 items-center justify-center rounded-2xl px-3 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-            >
-              {item.label}
-            </a>
-          ))}
-        </nav>
-        <MobileAccountSheet
-          username={user.username ?? user.name ?? ""}
-          email={user.email ?? ""}
-          isAdmin={user.is_admin ?? false}
-          avatarUrl={headerConfig?.user?.avatar_url}
-          initialCount={unreadCount}
-          uiBaseUrl={uiBaseUrl}
-          platformItems={platformItems}
-          appItems={mergedAppItems}
-        />
-      </div>
-      <div className="ye-mobile-shell-spacer" aria-hidden="true" />
+      <PhoneBar
+        places={places}
+        username={user.name ?? user.username ?? ""}
+        email={user.email ?? ""}
+        isAdmin={user.is_admin ?? false}
+        avatarUrl={headerConfig?.user?.avatar_url}
+        initialCount={unreadCount}
+        uiBaseUrl={uiBaseUrl}
+        platformItems={platformItems}
+        appSettingsUrl={appSettingsUrl}
+      />
     </>
   );
 }

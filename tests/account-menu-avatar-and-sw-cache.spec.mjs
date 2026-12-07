@@ -32,10 +32,10 @@ function headerSource() {
   ]);
 }
 
-function mobileSheetSource() {
+function layoutSource(name) {
   return firstExisting([
-    "src/components/layout/mobile-account-sheet.tsx",
-    "src/lib/components/layout/mobile-account-sheet.tsx",
+    `src/components/layout/${name}`,
+    `src/lib/components/layout/${name}`,
   ]);
 }
 
@@ -48,18 +48,32 @@ test("native account menu renders the platform avatar URL with initials fallback
   assert.match(menu, /initials/);
 });
 
-test("native mobile shell renders a bottom account button with sheet embeds", () => {
+test("native mobile shell renders YouEye's floating phone bar and its one button with sheet embeds", () => {
   const header = headerSource();
-  const sheet = mobileSheetSource();
+  const bar = layoutSource("phone-bar.tsx");
+  const button = layoutSource("youeye-button.tsx");
+  const links = layoutSource("youeye-links.ts");
+  const parts = layoutSource("tab-parts.tsx");
+  const globals = read("src/app/globals.css");
 
-  assert.match(header, /ye-mobile-shell-only/);
+  assert.match(header, /<PhoneBar/);
   assert.match(header, /ye-mobile-top-actions/);
-  assert.match(header, /<MobileAccountSheet/);
-  assert.match(header, /ye-mobile-shell-spacer/);
-  assert.match(sheet, /surface: "sheet"/);
-  assert.ok(sheet.includes("/embed/${kind}"));
-  assert.match(sheet, /youeye:notifications/);
-  assert.match(sheet, /initialCount/);
+  assert.doesNotMatch(header, /MobileAccountSheet|ye-mobile-shell-spacer/);
+  assert.match(parts, /ye-mobile-shell-only ye-shell fixed inset-x-3\.5/);
+  assert.match(bar, /className=\{FLOATING_BAR_CLASS\}/);
+  assert.match(bar, /className=\{CORNER_BUTTON_CLASS\}/);
+  assert.match(bar, /aria-current=\{active \? "page" : undefined\}/);
+  assert.match(bar, /<YouEyeButton \{\.\.\.you\} \/>/);
+  assert.match(links, /surface: "sheet"/);
+  assert.ok(links.includes("/embed/${frame}"));
+  assert.match(links, /youeye:notifications/);
+  assert.match(button, /initialCount/);
+  assert.match(button, /role="radiogroup"/);
+  assert.match(button, /src=\{embedSrc\("notifications"\)\}/);
+  assert.match(button, /src=\{embedSrc\(appsFrame\)\}/);
+  // Room for the bar at the page's end; the bar is never in an embed (phoneBarShown), so an embed gets none.
+  assert.match(globals, /body:has\(\.ye-mobile-shell-only\) \{\n\s+padding-bottom: calc\(90px/);
+  assert.match(bar, /if \(!phoneBarShown\(pathname\)\) return null;/);
 });
 
 test("embed surfaces suppress the top-level mobile account shell", () => {
@@ -69,10 +83,10 @@ test("embed surfaces suppress the top-level mobile account shell", () => {
     "src/app/embed/layout.tsx",
   ]);
 
-  assert.match(embed, /ye-mobile-shell-only, \.ye-mobile-shell-spacer/);
-  assert.match(embed, /display: none !important/);
-  assert.match(globals, /body\.embed-mode \.ye-mobile-shell-only/);
-  assert.match(globals, /body\.embed-mode \.ye-mobile-shell-spacer/);
+  assert.match(embed, /\.ye-mobile-shell-only \{ display: none !important; \}/);
+  // Nothing sets an embed-mode class, and the spacer is gone: no rules that only look as if they work.
+  assert.doesNotMatch(globals, /embed-mode|ye-mobile-shell-spacer/);
+  assert.doesNotMatch(embed, /ye-mobile-shell-spacer/);
 });
 
 test("service worker uses Serwist instead of hand-rolled install precaching", () => {

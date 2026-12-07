@@ -30,6 +30,12 @@ Notes runs as a native YouEye app. It provides local note storage, dashboard wid
 | `/api/manifest` | Native app manifest consumed by Market and UI |
 | `/api/health` | Container health and version endpoint |
 
+Embeds emit `youeye:ready` and `youeye:resize` through the shared embed layout
+(`src/lib/embed/`). Dashboard frames may not navigate the top window, so the
+layout turns a plain click on an `<a target="_top">` into
+`{ type: "youeye:open", url }` and the dashboard opens `url` when it is on the
+app's own origin: widgets and cards link to the app with `target="_top"`.
+
 ## Development
 
 ```bash
@@ -80,6 +86,34 @@ validated native session is denied. Header/body identity nomination is not a
 supported delegation protocol. Existing explicitly public shares and public
 content remain distinct from private routes, and external public exposure must
 be chosen by the appliance administrator.
+
+## Sign-in, sign-out and same-origin writes
+
+`/api/auth/sso` and `/api/auth/callback` sign the person in with YouEye ID. The
+callback keeps the token response's ID token in an httpOnly cookie
+`ye-notes-id-token` that only `/api/auth/logout` receives. `POST
+/api/auth/logout` clears the app's cookies and answers `{ ok, redirect }`; the
+page follows `redirect`, YouEye ID's end-session endpoint for the app's own
+client (`/application/o/<IDENTITY_CLIENT_ID>/end-session/`) with
+`post_logout_redirect_uri=https://<domain>/` (the dashboard, trailing slash
+included, as the Market registers it) and the kept ID token as `id_token_hint`
+when it names the session being ended and that session is still live, so YouEye
+ID signs out without asking. When the YouEye ID session has already ended (a
+sign-out elsewhere, or expiry), `redirect` is the dashboard itself: an older
+YouEye ID refuses a hint for a session it no longer has. Ending the YouEye ID
+session signs the person out of every app: each app checks the session on every
+request. There is no shared logout cookie.
+
+The middleware refuses, before anything else (public routes included), a `POST`,
+`PUT`, `PATCH` or `DELETE` that does not come from the app's own origin: `403
+{"error":"Cross-site request refused"}`. Every app on a box is same-site with
+every other, so SameSite cookies alone would let another app's page write here
+with the person's cookie. `Origin` must equal the proxy's scheme
+(`X-Forwarded-Proto`) and the `Host`; without `Origin`, `Sec-Fetch-Site` must be
+`same-origin` or `none`, and a request with neither header (a server call such
+as back-channel logout or an inter-app request) passes
+(`src/lib/security/same-origin.ts`).
+
 ## App service credentials
 
 Platform calls run on the server with the protected `YOUEYE_APP_ID`,
@@ -97,8 +131,8 @@ before marking integration ready.
 
 ## Web build baseline
 
-Use Node 24.22.0 and pnpm 10.6.2 with the committed frozen lockfile.
-Next.js 16.4.2 builds explicitly use webpack for Serwist 9.5.13; run `pnpm lint`
+Use Node 24.22.3 and pnpm 10.6.2 with the committed frozen lockfile.
+Next.js 16.4.6 builds explicitly use webpack for Serwist 9.6.0; run `pnpm lint`
 and `pnpm typecheck` separately. Static-only offline caching excludes private
 API, HTML and RSC responses.
 
@@ -107,8 +141,7 @@ in `.youeye-runtime`. The existing `server.js` entrypoint forwards to this runti
 so native update/recovery switches application and runtime together.
 
 The remaining `braces` advisory is confined to build-time lint glob patterns;
-there is no upstream fix. Alex reviews this and the ESLint 9 compatibility hold
-on the next Web patch or by 2026-11-19. Do not introduce untrusted glob patterns.
+there is no upstream fix. Do not introduce untrusted glob patterns.
 
 ### Platform locale
 

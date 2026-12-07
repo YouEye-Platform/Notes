@@ -14,6 +14,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { jwtVerify } from "jose";
+import { isSameOriginRequest, UNSAFE_METHODS } from "../security/same-origin";
 
 /** Default public routes — every Canvas app gets these for free */
 const DEFAULT_PUBLIC_ROUTES = [
@@ -57,6 +58,12 @@ export function createCanvasMiddleware(config: MiddlewareConfig) {
 
   return async function middleware(request: NextRequest) {
     const { pathname } = request.nextUrl;
+
+    // Writes only from the app's own pages, first of all (public routes such as
+    // /api/auth/logout included): every app on the box is same-site with this one.
+    if (UNSAFE_METHODS.has(request.method) && !isSameOriginRequest(request)) {
+      return NextResponse.json({ error: "Cross-site request refused" }, { status: 403 });
+    }
 
     // Skip static resources
     if (STATIC_PATTERNS.some((p) => pathname.startsWith(p))) {
@@ -103,20 +110,6 @@ export function createCanvasMiddleware(config: MiddlewareConfig) {
         cache: 'no-store', signal: AbortSignal.timeout(5000),
       });
       if (check.status !== 204) throw new Error("Identity session ended");
-
-      // Cross-app logout signal check
-      const logoutTs = request.cookies.get("ye-logout-ts");
-      if (logoutTs?.value) {
-        const issuedAt = typeof payload.iat === "number" ? payload.iat * 1000 : 0;
-        const logoutTime = Number(logoutTs.value);
-        if (logoutTime > issuedAt) {
-          const response = pathname.startsWith("/api/")
-            ? NextResponse.json({ error: "Session expired" }, { status: 401 })
-            : NextResponse.redirect(`${externalBaseUrl(request)}/api/auth/sso`);
-          response.cookies.delete(cookieName);
-          return response;
-        }
-      }
 
       return NextResponse.next();
     } catch {

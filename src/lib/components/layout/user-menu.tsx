@@ -2,9 +2,9 @@
 
 import { useTranslations as useInterfaceTranslations } from "next-intl";
 /**
- * User Menu — Plan 5 (toned + translucent, native side; mirrors the UI menu).
+ * User Menu (toned + translucent, native side; mirrors the UI menu).
  *
- * D14-revised account panel: centered email, large display-only avatar,
+ * Account panel: centered email, large display-only avatar,
  * "Hi, <first name>!", a grouped card (platform items + app items + a
  * Light·Dark·System segmented theme control), ghost Sign out. Glassy
  * transparency (`bg-popover/80 backdrop-blur-xl`) for continuity with the app

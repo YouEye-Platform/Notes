@@ -49,7 +49,7 @@ export async function exchangeCodeForToken(
   config: OAuthConfig,
   code: string,
   redirectUri: string
-): Promise<{ access_token: string } | null> {
+): Promise<{ access_token: string; id_token?: string } | null> {
   try {
     const res = await fetch(config.tokenUrl, {
       method: "POST",

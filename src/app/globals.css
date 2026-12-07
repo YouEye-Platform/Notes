@@ -190,15 +190,45 @@
   font-weight: 500;
 }
 
-/* Embed mode — hides header and reduces chrome for iframe embedding in YE-UI settings */
-body.embed-mode header,
-body.embed-mode .ye-mobile-shell-only,
-body.embed-mode .ye-mobile-shell-spacer { display: none !important; }
-body.embed-mode { background: transparent; }
-
-.ye-mobile-shell-only,
-.ye-mobile-shell-spacer {
+.ye-mobile-shell-only {
   display: none;
+}
+
+/* The platform's phone shell (bottom bar and its sheets): YouEye's own type and colours, the same in
+   every app and on the dashboard. The app's page keeps its own look. */
+.ye-shell {
+  --background: #ffffff;
+  --foreground: #242a30;
+  --card: #ffffff;
+  --card-foreground: #242a30;
+  --popover: #ffffff;
+  --popover-foreground: #242a30;
+  --primary: #2c617f;
+  --primary-foreground: #ffffff;
+  --muted: #f1f4f5;
+  --muted-foreground: #5e6b75;
+  --accent: #eef3f6;
+  --accent-foreground: #1d3f53;
+  --border: #dce2e6;
+  --ring: #2c617f;
+  font-family: "IBM Plex Sans", system-ui, sans-serif;
+  color: var(--foreground);
+}
+.dark .ye-shell {
+  --background: #11171b;
+  --foreground: #e9eff2;
+  --card: #191f24;
+  --card-foreground: #e9eff2;
+  --popover: #191f24;
+  --popover-foreground: #e9eff2;
+  --primary: #a8d3eb;
+  --primary-foreground: #163043;
+  --muted: #252d33;
+  --muted-foreground: #afbbc4;
+  --accent: #22313a;
+  --accent-foreground: #e9eff2;
+  --border: #3a454e;
+  --ring: #a8d3eb;
 }
 
 @media (max-width: 640px), (display-mode: standalone) {
@@ -212,9 +242,11 @@ body.embed-mode { background: transparent; }
     display: flex;
   }
 
-  .ye-mobile-shell-spacer {
-    display: block;
-    height: calc(64px + env(safe-area-inset-bottom));
+  /* Room for the bottom bar at the end of the page (a spacer at the top left a gap under the header and
+     the page's end under the bar). */
+  body:has(.ye-mobile-shell-only) {
+    padding-bottom: calc(90px + env(safe-area-inset-bottom));
+    scroll-padding-bottom: calc(98px + env(safe-area-inset-bottom));
   }
 
   .ye-mobile-top-header {
