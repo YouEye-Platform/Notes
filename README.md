@@ -131,8 +131,8 @@ before marking integration ready.
 
 ## Web build baseline
 
-Use Node 24.22.3 and pnpm 10.6.2 with the committed frozen lockfile.
-Next.js 16.4.6 builds explicitly use webpack for Serwist 9.6.0; run `pnpm lint`
+Use Node 24.24.0 and pnpm 10.34.9 with the committed frozen lockfile.
+Next.js 16.5.1 builds explicitly use webpack for Serwist 9.6.0; run `pnpm lint`
 and `pnpm typecheck` separately. Static-only offline caching excludes private
 API, HTML and RSC responses.
 
