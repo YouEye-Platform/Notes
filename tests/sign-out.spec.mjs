@@ -234,16 +234,16 @@ test('a post-login redirect stays on this app: //evil.example/x lands on the hom
   });
 }));
 
-test('sign-in and sign-out name the cookie the middleware reads, with YOUEYE_APP_ID unset', () =>
+test('sign-in and sign-out name the cookie the proxy reads, with YOUEYE_APP_ID unset', () =>
   withEnv({ ...env, YOUEYE_APP_ID: undefined, JWT_SECRET: 'j'.repeat(32) }, async () => {
-    const { createCanvasMiddleware } = load('src/lib/middleware/index.ts', {
+    const { createCanvasProxy } = load('src/lib/proxy/index.ts', {
       '../security/same-origin': load('src/lib/security/same-origin.ts', {}),
     });
     const request = new NextRequest(`${env[EXTERNAL_URL_ENV]}/api/private`);
     const asked = [];
     const get = request.cookies.get.bind(request.cookies);
     request.cookies.get = (name) => { asked.push(name); return get(name); };
-    assert.equal((await createCanvasMiddleware({ appId: APP_ID })(request)).status, 401);
+    assert.equal((await createCanvasProxy({ appId: APP_ID })(request)).status, 401);
     assert.deepEqual(asked, [SESSION_COOKIE]);
 
     session = { identitySessionId: 'sid-1' };

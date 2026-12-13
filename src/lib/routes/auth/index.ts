@@ -45,6 +45,9 @@ function externalBaseUrl(request: NextRequest, envName: string): string {
 
 const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
 
+/** The page that says the app can't sign the person in (YouEye ID refused); public, like the sign-in routes. */
+export const NO_ACCESS_PATH = "/no-access";
+
 /**
  * The ID token from sign-in, kept for one-click sign-out: YouEye ID ends the
  * session at once when the end-session request carries it as id_token_hint,
@@ -143,6 +146,15 @@ export function createCallbackHandler(config: AuthRouteConfig) {
     const externalUrl = externalBaseUrl(request, config.externalUrlEnv);
     const ssoRedirect = `${externalUrl}/api/auth/sso`;
 
+    // YouEye ID said no: the person may not use this app (the owner took the access away or never gave it), or they
+    // didn't allow it. Starting the sign-in again would only get the same answer, over and over: show why instead.
+    // Only for the answer to this browser's own sign-in (its state): a link from elsewhere starts a sign-in.
+    if (searchParams.has("error") && state && state === storedState) {
+      const response = NextResponse.redirect(`${externalUrl}${NO_ACCESS_PATH}`);
+      response.cookies.delete(`${config.appId}-oauth-state`);
+      response.cookies.delete(`${config.appId}-oauth-redirect`);
+      return response;
+    }
     if (!code || !state || state !== storedState) return NextResponse.redirect(ssoRedirect);
 
     const oauthConfig = getOAuthConfig();
@@ -203,7 +215,7 @@ export function createCallbackHandler(config: AuthRouteConfig) {
  * every request. When the YouEye ID session has already ended (a sign-out
  * elsewhere, or expiry) nothing is left to end and the page goes straight to
  * the dashboard: an older YouEye ID refuses a hint for a session it no longer
- * has. The middleware only lets same-origin posts reach this route.
+ * has. The proxy only lets same-origin posts reach this route.
  */
 export function createLogoutHandler(config: AuthRouteConfig) {
   return async function POST(request: NextRequest) {
@@ -211,7 +223,7 @@ export function createLogoutHandler(config: AuthRouteConfig) {
     const sessionCookie = sessionCookieName(config.appId);
     const token = request.cookies.get(sessionCookie)?.value;
     const session = token ? await verifySession(token) : null;
-    // This route is public: the middleware has not checked the identity session.
+    // This route is public: the proxy has not checked the identity session.
     const identity = session ? await checkIdentitySession(session) : "unknown";
     const hint = session && identity === "live"
       ? hintFor(request.cookies.get(idTokenCookie)?.value, session.identitySessionId)

@@ -39,13 +39,13 @@ function layoutSource(name) {
   ]);
 }
 
-test("native account menu renders the platform avatar URL with initials fallback", () => {
+test("native account menu button shows the platform avatar URL with initials under it", () => {
   const menu = userMenuSource();
 
-  assert.match(menu, /avatarUrl?: string | null/);
-  assert.match(menu, /<img src={avatarUrl}/);
-  assert.match(menu, /alt={username}|avatarAlt/);
-  assert.match(menu, /initials/);
+  assert.match(menu, /avatarUrl\?: string \| null/);
+  assert.match(menu, /<img src=\{avatarUrl\}/);
+  assert.match(menu, /onError=\{\(\) => setFailedImage\(avatarUrl\)\}/);
+  assert.match(menu, /initialsOf\(username\)/);
 });
 
 test("native mobile shell renders YouEye's floating phone bar and its one button with sheet embeds", () => {
@@ -66,11 +66,11 @@ test("native mobile shell renders YouEye's floating phone bar and its one button
   assert.match(bar, /<YouEyeButton \{\.\.\.you\} \/>/);
   assert.match(links, /surface: "sheet"/);
   assert.ok(links.includes("/embed/${frame}"));
+  assert.ok(links.includes("/embed/account?"));
   assert.match(links, /youeye:notifications/);
   assert.match(button, /initialCount/);
-  assert.match(button, /role="radiogroup"/);
-  assert.match(button, /src=\{embedSrc\("notifications"\)\}/);
-  assert.match(button, /src=\{embedSrc\(appsFrame\)\}/);
+  assert.match(button, /src=\{accountSrc\}/);
+  assert.match(button, /src=\{appsSrc\}/);
   // Room for the bar at the page's end; the bar is never in an embed (phoneBarShown), so an embed gets none.
   assert.match(globals, /body:has\(\.ye-mobile-shell-only\) \{\n\s+padding-bottom: calc\(90px/);
   assert.match(bar, /if \(!phoneBarShown\(pathname\)\) return null;/);

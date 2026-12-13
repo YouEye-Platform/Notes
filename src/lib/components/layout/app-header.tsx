@@ -1,5 +1,3 @@
-import { getTranslations as getInterfaceTranslations } from "next-intl/server";
-
 import Link from "next/link";
 /**
  * AppHeader — the universal YouEye header, identical across the UI, Settings,
@@ -10,6 +8,9 @@ import Link from "next/link";
  * Server component. Fetches session + header config, then renders:
  *   [ logo/wordart ] [ app's center slot ] [ Home · Drawer · Bell · Account ]
  *
+ * The account menu is the dashboard's own (`/embed/account`), with this app's settings row: the
+ * header gives it only the picture and this app's id.
+ *
  * Usage:
  *   import { AppHeader } from "@/lib/components/layout";
  *
@@ -18,7 +19,6 @@ import Link from "next/link";
  *     appName="Cinema"
  *     appIcon={<Film className="h-5 w-5" />}
  *     navItems={[{ label: "Discover", href: "/" }, { label: "Search", href: "/search" }]}
- *     appMenuItems={[{ label: "Cinema Preferences", icon: "Film", href: "/settings" }]}
  *   >
  *     {/* optional app-specific center content, e.g. a search box *_/}
  *   </AppHeader>
@@ -33,7 +33,7 @@ import { HomeButton } from "./home-button";
 import { BrandedAppTitle } from "./branded-app-title";
 import { PhoneBar } from "./phone-bar";
 import { phonePlaces } from "./youeye-links";
-import type { PlatformMenuItem, SelfBranding } from "../../types";
+import type { SelfBranding } from "../../types";
 import * as LucideIcons from "lucide-react";
 
 function kebabToPascal(s: string): string {
@@ -50,12 +50,6 @@ interface NavItem {
   primary?: boolean;
 }
 
-interface AppMenuItem {
-  label: string;
-  icon: string;
-  href: string;
-}
-
 interface AppHeaderProps {
   /** App ID for API calls, e.g. "ye-cinema" */
   appId: string;
@@ -65,8 +59,6 @@ interface AppHeaderProps {
   appIcon: React.ReactNode;
   /** The app's places: the centered slot on a desktop, the floating bar on a phone (with an icon) */
   navItems?: NavItem[];
-  /** App-specific items in the account menu dropdown */
-  appMenuItems?: AppMenuItem[];
   /** Optional app-specific controls rendered in the centered header slot */
   children?: React.ReactNode;
 }
@@ -76,11 +68,8 @@ export async function AppHeader({
   appName,
   appIcon,
   navItems,
-  appMenuItems,
   children,
 }: AppHeaderProps) {
-  const translateInterface = await getInterfaceTranslations("interface");
-
   const session = await getSession();
   if (!session) return null;
 
@@ -97,14 +86,6 @@ export async function AppHeader({
 
   const unreadCount = headerConfig?.notifications?.unread_count ?? 0;
   const uiBaseUrl = headerConfig?.ui_base_url ?? "";
-  const platformItems: PlatformMenuItem[] | undefined = headerConfig?.user_menu?.platform_items;
-  const appSettingsUrl: string | undefined = headerConfig?.user_menu?.app_settings_url;
-
-  // Merge caller-supplied app menu items with the platform-provided "App Settings" link
-  const mergedAppItems = [
-    ...(appMenuItems ?? []),
-    ...(appSettingsUrl ? [{ label: translateInterface("mda645334193e"), icon: "Sliders", href: appSettingsUrl }] : []),
-  ];
 
   // Per-app branding. The full app list is stripped from
   // service calls (app-list security fix); each native app receives ONLY its own
@@ -118,6 +99,8 @@ export async function AppHeader({
   const brandingCssChars = self?.branding_css_chars ?? null;
 
   const displayName = self?.custom_name ?? appName;
+  // This app as the dashboard knows it, for its settings row in the account menu.
+  const menuAppId = self?.id ?? appId;
   const customIcon = self?.custom_icon_url ?? null;
 
   // Render custom icon or fall back to the prop
@@ -196,13 +179,10 @@ export async function AppHeader({
           <AppDrawer uiBaseUrl={uiBaseUrl} />
           <NotificationBell initialCount={unreadCount} uiBaseUrl={uiBaseUrl} />
           <UserMenu
-            username={user.username ?? user.name ?? ""}
-            email={user.email ?? ""}
-            isAdmin={user.is_admin ?? false}
+            username={user.name ?? user.username ?? ""}
             avatarUrl={headerConfig?.user?.avatar_url}
             uiBaseUrl={uiBaseUrl}
-            platformItems={platformItems}
-            appItems={mergedAppItems}
+            appId={menuAppId}
           />
         </div>
       </header>
@@ -210,13 +190,11 @@ export async function AppHeader({
       <PhoneBar
         places={places}
         username={user.name ?? user.username ?? ""}
-        email={user.email ?? ""}
         isAdmin={user.is_admin ?? false}
         avatarUrl={headerConfig?.user?.avatar_url}
         initialCount={unreadCount}
         uiBaseUrl={uiBaseUrl}
-        platformItems={platformItems}
-        appSettingsUrl={appSettingsUrl}
+        appId={menuAppId}
       />
     </>
   );

@@ -28,6 +28,7 @@ async function checkAndFireReminders(): Promise<number> {
 
     const externalUrl = process.env.NOTES_EXTERNAL_URL || "";
     let sent = 0;
+    let failed = 0;
 
     for (const note of due) {
       try {
@@ -48,14 +49,20 @@ async function checkAndFireReminders(): Promise<number> {
             [note.id]
           );
           sent++;
+        } else {
+          failed++;
         }
       } catch {
-        // Individual notification failure is non-critical
+        // Individual notification failure is non-critical: the next check retries it
+        failed++;
       }
     }
 
     if (sent > 0) {
       console.log(`[reminders] Fired ${sent} reminder notification(s)`);
+    }
+    if (failed > 0) {
+      console.warn(`[reminders] Could not send ${failed} reminder notification(s); the next check retries them`);
     }
     return sent;
   } catch (err) {

@@ -1,6 +1,6 @@
-import { createCanvasMiddleware } from "@/lib/middleware";
+import { createCanvasProxy } from "@/lib/proxy";
 
-export const middleware = createCanvasMiddleware({
+export const proxy = createCanvasProxy({
   appId: "ye-notes",
   publicRoutes: ["/api/notes/shared/", "/shared/", "/embed/timeline/", "/embed/widget/"],
 });

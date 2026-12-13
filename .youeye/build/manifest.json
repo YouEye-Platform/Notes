@@ -64,7 +64,7 @@
       "next-build-id"
     ]
   },
-  "validation_profile": "next-node24-standalone",
+  "validation_profile": "next-node26-standalone",
   "sbom_profile": "spdx-2.3-v1",
   "provenance_profile": "slsa-provenance-v1",
   "publication_lane": "development",
