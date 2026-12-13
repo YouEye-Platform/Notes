@@ -42,7 +42,7 @@ test("source-owned build contract uses the supported unsigned standalone profile
   assert.equal(manifest.network.mode, "deny");
   assert.deepEqual(manifest.network.external_inputs, []);
   assert.deepEqual(manifest.unsigned_outputs.map(({ name }) => name), ["standalone.tar", "youeye-app.yaml"]);
-  assert.equal(manifest.validation_profile, "next-node24-standalone");
+  assert.equal(manifest.validation_profile, "next-node26-standalone");
   assert.match(entrypoint, /--frozen-lockfile --offline/);
   assert.doesNotMatch(entrypoint + helper, /openssl|gpg|forgejo|github api|publish/);
   assert.match(helper, /YOUEYE_SOURCE_COMMIT does not match/);
@@ -53,7 +53,7 @@ test("the source tree carries only the release line, never a build version", () 
   assert.match(line, /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/);
   assert.equal(pkg.version, "0.0.0");
   assert.match(yaml, /^version: 0\.0\.0$/m);
-  assert.equal(pkg.packageManager, "pnpm@10.34.9");
+  assert.equal(pkg.packageManager, "pnpm@12.29.0");
   assert.match(yaml, /https:\/\/github\.com\/YouEye-Platform\/Notes/);
   assert.doesNotMatch(yaml, /^\s*repo:/m, "the install manifest names no repository");
 });

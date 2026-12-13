@@ -33,6 +33,13 @@ function DotsIcon({ className }: { className?: string }) {
   );
 }
 
+/** Ctrl+K on Windows and Linux, Cmd+K on a Mac: the dashboard's shortcut for the drawer's search. */
+function isDrawerSearchShortcut(event: KeyboardEvent): boolean {
+  if (event.key.toLowerCase() !== "k" || event.altKey || event.shiftKey) return false;
+  const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+  return mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
+}
+
 function resolveMode(): "light" | "dark" {
   return document.documentElement.classList.contains("dark") ? "dark" : "light";
 }
@@ -44,6 +51,7 @@ function OverlayFrame({
   base,
   origin,
   mode,
+  focus,
 }: {
   kind: OverlayKind;
   active: boolean;
@@ -51,6 +59,8 @@ function OverlayFrame({
   base: string;
   origin: string;
   mode: "light" | "dark";
+  /** Opened with Ctrl+K / Cmd+K: the drawer puts the cursor in its search. */
+  focus?: "search";
 }) {
   const translateInterface = useInterfaceTranslations("interface");
 
@@ -71,10 +81,10 @@ function OverlayFrame({
   const postVisibility = useCallback(() => {
     if (!src) return;
     iframeRef.current?.contentWindow?.postMessage(
-      { type: "youeye:overlay-visibility", kind, open: active },
+      { type: "youeye:overlay-visibility", kind, open: active, ...(active && focus ? { focus } : {}) },
       targetOrigin
     );
-  }, [active, kind, src, targetOrigin]);
+  }, [active, focus, kind, src, targetOrigin]);
 
   useEffect(() => {
     if (!mounted || !loaded) return;
@@ -110,6 +120,7 @@ export function AppDrawer({ uiBaseUrl }: AppDrawerProps) {
   const [prewarm, setPrewarm] = useState(false);
   const [mode, setMode] = useState<"light" | "dark">("light");
   const [mounted, setMounted] = useState(false);
+  const [focusSearch, setFocusSearch] = useState(false);
 
   const base = uiBaseUrl ? uiBaseUrl.replace(/\/$/, "") : "";
   const origin = useMemo(() => {
@@ -129,10 +140,23 @@ export function AppDrawer({ uiBaseUrl }: AppDrawerProps) {
     setPrewarm(true);
   }, [base]);
 
-  const openOverlay = useCallback((kind: OverlayKind) => {
+  const openOverlay = useCallback((kind: OverlayKind, search = false) => {
     warmOverlays();
+    setFocusSearch(search);
     setOverlay(kind);
   }, [warmOverlays]);
+
+  // Ctrl+K (Cmd+K on a Mac) opens the drawer with the cursor in its search, as on the dashboard.
+  useEffect(() => {
+    if (!base) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (!isDrawerSearchShortcut(event)) return;
+      event.preventDefault();
+      openOverlay("drawer", true);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [base, openOverlay]);
 
   useEffect(() => {
     if (!base || !mounted) return;
@@ -159,10 +183,14 @@ export function AppDrawer({ uiBaseUrl }: AppDrawerProps) {
         warmOverlays();
         setOverlay("launcher");
       }
+      // Ctrl+K / Cmd+K pressed inside an overlay (the keys reach the overlay, not this page).
+      if (event.data?.type === "youeye:overlay-command" && event.data?.command === "open-drawer") {
+        openOverlay("drawer", true);
+      }
     }
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [origin, warmOverlays]);
+  }, [openOverlay, origin, warmOverlays]);
 
   useEffect(() => {
     if (!overlay) return;
@@ -180,6 +208,7 @@ export function AppDrawer({ uiBaseUrl }: AppDrawerProps) {
         aria-label={translateInterface("m89dd748442c1")}
         disabled={!base}
         onFocus={warmOverlays}
+        aria-keyshortcuts="Control+K Meta+K"
         onClick={() => openOverlay("drawer")}
         onPointerEnter={warmOverlays}
       >
@@ -191,6 +220,7 @@ export function AppDrawer({ uiBaseUrl }: AppDrawerProps) {
           <OverlayFrame
             kind="drawer"
             active={overlay === "drawer"}
+            focus={focusSearch ? "search" : undefined}
             preload={prewarm}
             base={base}
             origin={origin}

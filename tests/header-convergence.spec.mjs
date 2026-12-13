@@ -40,9 +40,12 @@ test("Notes header uses the YouEye three-zone shell", () => {
   assert.match(notifications, /active && loaded/);
   assert.match(notifications, /fixed inset-0 z-\[60\] h-screen w-screen/);
   assert.doesNotMatch(notifications, /youeye:resize|DEFAULT_HEIGHT|style=\{\{ height|absolute right-0 top-full/);
-  assert.match(userMenu, /flex h-9 w-9 items-center justify-center/);
-  assert.match(userMenu, /flex size-\[76px\] items-center justify-center/);
-  assert.doesNotMatch(userMenu, /-ml-0\.5/);
+  // The account menu's button looks like the dashboard's (the shared trigger's classes); the menu is its frame.
+  assert.match(userMenu, /inline-flex h-9 w-9 items-center justify-center rounded-md outline-none transition-colors hover:bg-accent/);
+  assert.match(userMenu, /relative flex size-7 shrink-0 overflow-hidden rounded-full/);
+  assert.match(userMenu, /fixed inset-0 z-\[60\] h-screen w-screen/);
+  assert.match(userMenu, /const shown = open && ready && !gaveUp;/);
+  assert.doesNotMatch(userMenu, /-ml-0\.5|size-\[76px\]/);
   assert.match(drawer, /<DotsIcon className="h-4 w-4" \/>/);
   assert.doesNotMatch(drawer, /setEdit|editDrawer|Done Editing|GripVertical|draggedAppId/);
   assert.match(drawer, /type OverlayKind = "drawer" \| "launcher"/);
@@ -57,4 +60,13 @@ test("Notes header uses the YouEye three-zone shell", () => {
   assert.match(drawer, /fixed inset-0 z-\[60\] h-screen w-screen/);
   assert.match(drawer, /sandbox=\{SANDBOX\}/);
   assert.doesNotMatch(drawer, /drawerHeight|youeye:resize|absolute right-0 top-full|shadow-sm|bg-accent\/80|rounded-full/);
+});
+
+test("Ctrl+K (Cmd+K on a Mac) opens the drawer with the cursor in its search", () => {
+  const d = read("src/lib/components/layout/app-drawer.tsx");
+  assert.match(d, /function isDrawerSearchShortcut/);
+  assert.match(d, /event\.key\.toLowerCase\(\) !== "k"/);
+  assert.match(d, /command === "open-drawer"/);
+  assert.match(d, /focus\?: "search"/);
+  assert.match(d, /aria-keyshortcuts="Control\+K Meta\+K"/);
 });

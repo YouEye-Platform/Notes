@@ -116,27 +116,27 @@ if (existsSync(join(root, 'src/lib/routes/inter-app/index.ts'))) {
   });
 }
 
-test('middleware protects private surfaces, exact public boundaries and missing-secret state', async () => {
+test('proxy protects private surfaces, exact public boundaries and missing-secret state', async () => {
   const env = { JWT_SECRET: 'x'.repeat(32), IDENTITY_URL: 'https://id.example', IDENTITY_CLIENT_ID: 'client', IDENTITY_CLIENT_SECRET: 'fixture' };
   let checked = 0;
-  const { createCanvasMiddleware } = load('src/lib/middleware/index.ts', {
+  const { createCanvasProxy } = load('src/lib/proxy/index.ts', {
     jose: { jwtVerify: async () => ({ payload: { userId: 'actor', identitySessionId: 'sid', iat: 100 } }) },
     '../security/same-origin': load('src/lib/security/same-origin.ts'),
   }, { process: { env }, fetch: async () => { checked++; return new Response(null, { status: 204 }); } });
-  const middleware = createCanvasMiddleware({ appId: 'ye-example', publicRoutes: ['/shared/'] });
+  const proxy = createCanvasProxy({ appId: 'ye-example', publicRoutes: ['/shared/'] });
   let cookie;
   const request = path => ({ nextUrl: new URL(`https://app.example${path}`), url: `https://app.example${path}`,
     headers: new Headers({ 'X-YouEye-User': 'victim' }), cookies: { get: name => name === 'ye-example-session' ? cookie : undefined } });
   for (const path of ['/api/widgets/private/data', '/api/cards/private', '/api/inter-app/provide', '/api/health-forged', '/api/auth/sso-forged']) {
-    assert.equal((await middleware(request(path))).status, 401, path);
+    assert.equal((await proxy(request(path))).status, 401, path);
   }
-  assert.equal((await middleware(request('/api/health'))).next, true);
-  assert.equal((await middleware(request('/shared/token'))).next, true);
+  assert.equal((await proxy(request('/api/health'))).next, true);
+  assert.equal((await proxy(request('/shared/token'))).next, true);
   cookie = { value: 'fixture-cookie' };
   env.JWT_SECRET = '';
-  assert.equal((await middleware(request('/api/private'))).status, 503);
+  assert.equal((await proxy(request('/api/private'))).status, 503);
   env.JWT_SECRET = 'x'.repeat(32);
-  assert.equal((await middleware(request('/api/private'))).next, true);
+  assert.equal((await proxy(request('/api/private'))).next, true);
   assert.equal(checked, 1);
 });
 

@@ -88,7 +88,6 @@ export default async function RootLayout({
               appId="ye-notes"
               appName="Notes"
               appIcon={<StickyNote className="h-5 w-5" />}
-              appMenuItems={[]}
             />
           )}
           {session && <LaunchRequirementsBanner appName="Notes" requirements={launchRequirements} />}

@@ -104,7 +104,15 @@ YouEye ID refuses a hint for a session it no longer has. Ending the YouEye ID
 session signs the person out of every app: each app checks the session on every
 request. There is no shared logout cookie.
 
-The middleware refuses, before anything else (public routes included), a `POST`,
+When YouEye ID refuses the sign-in (the owner took the person's access away, or
+they pressed "Don't allow"), it answers the callback with `?error=access_denied`
+and no code. When that `error` comes with this browser's own sign-in `state`, the
+callback sends the person to `/no-access` ("Notes can't sign you in") instead of
+starting the sign-in again, which would loop forever; an `error` with no `state`
+or another one starts the sign-in again. Keep `/no-access` in the proxy's
+public routes.
+
+The proxy refuses, before anything else (public routes included), a `POST`,
 `PUT`, `PATCH` or `DELETE` that does not come from the app's own origin: `403
 {"error":"Cross-site request refused"}`. Every app on a box is same-site with
 every other, so SameSite cookies alone would let another app's page write here
@@ -131,7 +139,7 @@ before marking integration ready.
 
 ## Web build baseline
 
-Use Node 24.24.0 and pnpm 10.34.9 with the committed frozen lockfile.
+Use Node 26.15.0 and pnpm 12.29.0 with the committed frozen lockfile.
 Next.js 16.5.1 builds explicitly use webpack for Serwist 9.6.0; run `pnpm lint`
 and `pnpm typecheck` separately. Static-only offline caching excludes private
 API, HTML and RSC responses.

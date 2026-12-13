@@ -33,8 +33,6 @@ export interface YouEyeApiClient {
   getUserSettings(userId: string): Promise<Record<string, unknown>>;
   /** Save user settings for this app */
   saveUserSettings(userId: string, settings: Record<string, unknown>): Promise<boolean>;
-  /** Sync theme mode to YE-UI */
-  syncThemeMode(userId: string, mode: string): Promise<boolean>;
   /** Post a timeline entry */
   postTimelineEntry(userId: string, collection: string, data: Record<string, unknown>): Promise<void>;
   /** Resolve manifest-declared first-launch permission requirements */
@@ -87,15 +85,6 @@ export function createApiClient(appId: string): YouEyeApiClient {
     async saveUserSettings(userId: string, settings: Record<string, unknown>): Promise<boolean> {
       try {
         const res = await youeyeFetch(`/apps/${encodeURIComponent(platformAppId)}/user-settings`, { method: "PUT", body: JSON.stringify({ settings }) }, userId);
-        return res.ok;
-      } catch {
-        return false;
-      }
-    },
-
-    async syncThemeMode(userId: string, mode: string): Promise<boolean> {
-      try {
-        const res = await youeyeFetch("/themes/active", { method: "PUT", body: JSON.stringify({ mode }) }, userId);
         return res.ok;
       } catch {
         return false;

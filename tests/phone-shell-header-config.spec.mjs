@@ -56,47 +56,36 @@ const configs = {
 };
 
 for (const [name, config] of Object.entries(configs)) {
-  test(`YouEye's button leads to Home, Timeline, Settings and the app list with the header config of ${name}`, () => {
+  test(`YouEye's button leads to the account menu and the app list with the header config of ${name}`, () => {
     const base = links.dashboardBase(config?.ui_base_url, box);
     assert.equal(base, "https://box.example");
     assert.equal(links.dashboardOrigin(base), "https://box.example");
-    assert.deepEqual(links.youEyeLinks(base, config?.user_menu?.platform_items), {
-      home: "https://box.example",
-      timeline: "https://box.example/timeline",
-      settings: "https://box.example/settings",
-    });
     const isAdmin = config?.user?.is_admin ?? false;
     assert.equal(
       links.sheetFrameSrc(base, "drawer", { mode: "dark", isAdmin }),
       `https://box.example/embed/drawer?surface=sheet&mode=dark${isAdmin ? "&admin=true" : ""}`,
     );
+    // The sheet's body is the dashboard's account menu, with this app's settings row.
     assert.equal(
-      links.sheetFrameSrc(base, "notifications", { mode: "light", isAdmin }),
-      "https://box.example/embed/notifications?surface=sheet&mode=light",
+      links.accountFrameSrc(base, "sheet", { mode: "light", appId }),
+      `https://box.example/embed/account?surface=sheet&mode=light&app=${appId.replace(/^ye-/, "")}`,
     );
   });
 }
 
-test("with no dashboard to reach, YouEye's button shows its links as unavailable instead of broken", () => {
+test("with no dashboard to reach, YouEye's button shows its frames as unavailable instead of broken", () => {
   const base = links.dashboardBase("", { protocol: "https:", hostname: "localhost" });
   assert.equal(base, "");
   assert.equal(links.dashboardBase(undefined, null), "");
-  assert.deepEqual(links.youEyeLinks(base, [{ key: "settings", url: "/settings" }]), {
-    home: undefined,
-    timeline: undefined,
-    settings: undefined,
-  });
+  assert.equal(links.accountFrameSrc(base, "sheet", { mode: "light", appId }), "");
   assert.equal(links.sheetFrameSrc(base, "drawer", { mode: "light", isAdmin: true }), "");
 });
 
-test("the dashboard's address loses only trailing slashes; an absolute Settings link is kept as sent", () => {
+test("the dashboard's address loses only trailing slashes", () => {
   assert.equal(links.dashboardBase("https://box.example//", box), "https://box.example");
-  assert.equal(links.youEyeLinks("https://box.example", [{ key: "settings", url: "https://other.example/s" }]).settings, "https://other.example/s");
-  assert.equal(links.youEyeLinks("https://box.example", []).settings, "https://box.example/settings");
 });
 
 test("the sheet follows the messages of the 0.6.22 and the 0.6.23 app list", () => {
-  assert.deepEqual(links.readSheetMessage({ type: "youeye:notifications", unread_count: 3 }), { kind: "unread", count: 3 });
   assert.deepEqual(links.readSheetMessage({ type: "youeye:close" }), { kind: "close" });
   // The 0.6.22 app list has "All apps", which asks its host for the launcher.
   assert.deepEqual(links.readSheetMessage({ type: "youeye:overlay-command", command: "open-launcher" }), { kind: "open-launcher" });
@@ -104,15 +93,16 @@ test("the sheet follows the messages of the 0.6.22 and the 0.6.23 app list", () 
     links.sheetFrameSrc("https://box.example", "launcher", { mode: "light", isAdmin: true }),
     "https://box.example/embed/launcher?surface=sheet&mode=light",
   );
-  for (const other of [null, "youeye:close", { type: "youeye:notifications", unread_count: "3" }, { type: "youeye:overlay-command" }]) {
+  for (const other of [null, "youeye:close", { type: "youeye:notifications", unread_count: 3 }, { type: "youeye:overlay-command" }]) {
     assert.equal(links.readSheetMessage(other), null);
   }
   const button = read(join(layoutDir, "youeye-button.tsx"));
   assert.match(button, /message\?\.kind === "open-launcher"/);
   assert.match(button, /setAppsFrame\("launcher"\)/);
-  assert.match(button, /setAppsFrame\("drawer"\); setAppsOpen\(true\)/);
-  assert.match(button, /src=\{embedSrc\(appsFrame\)\}/);
-  assert.doesNotMatch(button, /\$\{base\}\/(timeline|settings)/, "links come from youeye-links.ts, with their fallbacks");
+  assert.match(button, /setAppsFrame\("drawer"\);\s+setAppsOpen\(true\)/);
+  assert.match(button, /sheetFrameSrc\(base, appsFrame,/);
+  // The account menu asks for the app list ("Apps" in it) by its own message.
+  assert.match(button, /account\.kind === "open-apps"\) openApps\(\)/);
 });
 
 test("places written without an icon keep the corner button; places with icons make the floating bar", () => {
@@ -143,8 +133,7 @@ test("this app's header hands the header config to the phone bar and puts the ap
   const header = read(headerFile);
   assert.match(header, /<PhoneBar/);
   assert.match(header, /uiBaseUrl=\{uiBaseUrl\}/);
-  assert.match(header, /platformItems=\{platformItems\}/);
-  assert.match(header, /appSettingsUrl=\{appSettingsUrl\}/);
+  assert.match(header, /appId=\{menuAppId\}/);
   assert.match(header, /initialCount=\{unreadCount\}/);
   assert.match(header, /avatarUrl=\{headerConfig\?\.user\?\.avatar_url\}/);
   assert.match(header, /const places = phonePlaces\(navItems,/);

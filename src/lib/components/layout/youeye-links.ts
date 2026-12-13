@@ -6,12 +6,10 @@
  * that could not answer the header config sends nothing at all. So every link has a fallback (the
  * dashboard is this app's host without its first label), and the sheet understands the messages of
  * both the older and the newer app list.
+ *
+ * The account menu (the picture at the top right, and the sheet behind the phone's picture) is the
+ * dashboard's own (`/embed/account`): this file says where its frame is and what its messages ask.
  */
-
-export interface PlatformLink {
-  key: string;
-  url: string;
-}
 
 /** The dashboard's address: the header config's `ui_base_url`, else this app's host without its subdomain. */
 export function dashboardBase(
@@ -35,25 +33,7 @@ export function dashboardOrigin(base: string): string {
   }
 }
 
-/** Home, Timeline and Settings on the dashboard. A link is missing only when there is no dashboard. */
-export function youEyeLinks(
-  base: string,
-  platformItems?: readonly PlatformLink[] | null,
-): { home?: string; timeline?: string; settings?: string } {
-  const settingsItem = Array.isArray(platformItems)
-    ? platformItems.find((item) => item?.key === "settings" && typeof item.url === "string" && item.url)
-    : undefined;
-  let settings: string | undefined;
-  if (settingsItem) settings = settingsItem.url.startsWith("/") ? (base ? `${base}${settingsItem.url}` : undefined) : settingsItem.url;
-  else settings = base ? `${base}/settings` : undefined;
-  return {
-    home: base || undefined,
-    timeline: base ? `${base}/timeline` : undefined,
-    settings,
-  };
-}
-
-export type SheetFrame = "notifications" | "drawer" | "launcher";
+export type SheetFrame = "drawer" | "launcher";
 
 /** The dashboard page shown inside a sheet. The app list is the drawer; an older dashboard's drawer
  *  offers "All apps", which opens its launcher in the same sheet. */
@@ -70,21 +50,137 @@ export function sheetFrameSrc(
 
 /** What a message from one of the dashboard's frames asks of the sheet. */
 export type SheetMessage =
-  | { kind: "unread"; count: number }
   | { kind: "close" }
   | { kind: "open-launcher" };
 
 export function readSheetMessage(data: unknown): SheetMessage | null {
   if (!data || typeof data !== "object") return null;
-  const message = data as { type?: unknown; unread_count?: unknown; command?: unknown };
-  if (message.type === "youeye:notifications" && typeof message.unread_count === "number") {
-    return { kind: "unread", count: message.unread_count };
-  }
+  const message = data as { type?: unknown; command?: unknown };
   if (message.type === "youeye:close") return { kind: "close" };
   if (message.type === "youeye:overlay-command" && message.command === "open-launcher") {
     return { kind: "open-launcher" };
   }
   return null;
+}
+
+/** The account menu's frame: the panel (`surface=panel`) or the phone sheet's body (`surface=sheet`). */
+export function accountFrameSrc(
+  base: string,
+  surface: "panel" | "sheet",
+  { mode, appId }: { mode: "light" | "dark"; appId?: string | null },
+): string {
+  if (!base) return "";
+  const params = new URLSearchParams({ surface, mode });
+  const app = String(appId ?? "").replace(/^ye-/, "");
+  if (app) params.set("app", app);
+  return `${base}/embed/account?${params.toString()}`;
+}
+
+export type ThemeMode = "light" | "dark" | "system";
+
+/** What a message from the account menu's frame asks of this page. */
+export type AccountMessage =
+  | { kind: "ready" }
+  | { kind: "close" }
+  | { kind: "theme"; mode: ThemeMode }
+  | { kind: "sign-out" }
+  | { kind: "open-apps" }
+  | { kind: "resize"; height: number }
+  | { kind: "unread"; count: number };
+
+/**
+ * The account menu's message, when it comes from the dashboard's origin (`origin`, from `dashboardOrigin`)
+ * and from the menu's own frame (`fromFrame`); null for anything else, so another page cannot sign this
+ * one out or change its look.
+ */
+export function readAccountMessage(
+  event: { origin: string; data: unknown },
+  origin: string,
+  fromFrame: boolean,
+): AccountMessage | null {
+  if (!origin || event.origin !== origin || !fromFrame) return null;
+  const data = event.data as { type?: unknown; mode?: unknown; height?: unknown; unread_count?: unknown } | null;
+  if (!data || typeof data !== "object") return null;
+  switch (data.type) {
+    case "youeye:account-ready":
+      return { kind: "ready" };
+    case "youeye:account-close":
+      return { kind: "close" };
+    case "youeye:account-theme":
+      return data.mode === "light" || data.mode === "dark" || data.mode === "system" ? { kind: "theme", mode: data.mode } : null;
+    case "youeye:account-sign-out":
+      return { kind: "sign-out" };
+    case "youeye:account-open-apps":
+      return { kind: "open-apps" };
+    case "youeye:resize":
+      return typeof data.height === "number" && Number.isFinite(data.height) && data.height >= 0
+        ? { kind: "resize", height: Math.ceil(data.height) }
+        : null;
+    case "youeye:notifications":
+      return typeof data.unread_count === "number" && Number.isFinite(data.unread_count)
+        ? { kind: "unread", count: Math.max(0, Math.floor(data.unread_count)) }
+        : null;
+    default:
+      return null;
+  }
+}
+
+/** The page's look for a mode: "system" follows the device. */
+export function themeClassFor(mode: ThemeMode, prefersDark: boolean): "light" | "dark" {
+  if (mode === "system") return prefersDark ? "dark" : "light";
+  return mode;
+}
+
+/**
+ * The device's light or dark setting the page follows while the look is System: set by the page's first script
+ * (`generateSystemThemeScript`) when it opened in System, or here.
+ */
+type DeviceFollower = { query: MediaQueryList; put: () => void };
+type FollowingWindow = { __youeyeThemeFollow?: DeviceFollower | null };
+
+/**
+ * Puts the look on the page at once (the menu has already saved it for the person). System follows the device
+ * from then on, as it does after a reload; Light or Dark stops following it, whoever started it.
+ */
+export function applyThemeMode(mode: ThemeMode) {
+  const html = document.documentElement;
+  const query = window.matchMedia("(prefers-color-scheme: dark)");
+  const put = () => {
+    html.classList.remove("dark", "light");
+    html.classList.add(themeClassFor(mode, query.matches));
+  };
+  put();
+  const page = window as unknown as FollowingWindow;
+  const before = page.__youeyeThemeFollow;
+  before?.query.removeEventListener?.("change", before.put);
+  page.__youeyeThemeFollow = null;
+  if (mode === "system" && query.addEventListener) {
+    query.addEventListener("change", put);
+    page.__youeyeThemeFollow = { query, put };
+  }
+}
+
+/** Signs out of this app its own way: its logout route ends the session and says where to go next. */
+export async function signOutOfApp() {
+  let next = SIGN_IN;
+  try {
+    const res = await fetch("/api/auth/logout", { method: "POST" });
+    const data = (await res.json()) as { redirect?: unknown };
+    if (typeof data?.redirect === "string" && data.redirect) next = data.redirect;
+  } catch {
+    // Signed out or not, sign-in is where the person goes next.
+  }
+  window.location.href = next;
+}
+
+/** Where a signed-out person goes when the logout route names nowhere: this app's sign-in. */
+const SIGN_IN = "/api/auth/sso";
+
+/** The trigger's place, for the menu's panel to stand under it. */
+export function anchorOf(element: Element | null): { top: number; right: number; bottom: number; left: number } | null {
+  if (!element) return null;
+  const rect = element.getBoundingClientRect();
+  return { top: rect.top, right: rect.right, bottom: rect.bottom, left: rect.left };
 }
 
 /**

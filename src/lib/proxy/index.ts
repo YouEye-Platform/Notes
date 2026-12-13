@@ -1,10 +1,10 @@
 /**
- * @youeye/canvas/middleware — Next.js auth guard middleware factory
+ * @youeye/canvas/proxy — Next.js auth guard proxy factory
  *
- * Usage in your app's middleware.ts:
+ * Usage in your app's proxy.ts:
  *
- *   import { createCanvasMiddleware } from "@youeye/canvas/middleware";
- *   export const middleware = createCanvasMiddleware({
+ *   import { createCanvasProxy } from "@youeye/canvas/proxy";
+ *   export const proxy = createCanvasProxy({
  *     appId: "ye-cinema",
  *     publicRoutes: ["/shared/", "/embed/"],
  *   });
@@ -24,6 +24,8 @@ const DEFAULT_PUBLIC_ROUTES = [
   "/api/auth/backchannel-logout",
   "/api/health",
   "/api/manifest",
+  // The app can't sign the person in: shown without a session (sign-in callback, NO_ACCESS_PATH).
+  "/no-access",
 ];
 
 const STATIC_PATTERNS = ["/_next/", "/favicon.ico", "/icons/", "/sw.js", "/serwist-", "/manifest.webmanifest", "/offline"];
@@ -39,7 +41,7 @@ function externalBaseUrl(request: NextRequest): string {
   return `${request.nextUrl.protocol}//${request.nextUrl.host}`;
 }
 
-interface MiddlewareConfig {
+interface ProxyConfig {
   /** App ID, e.g. "ye-cinema" — used to derive cookie name */
   appId: string;
   /** Additional public routes beyond platform defaults */
@@ -52,11 +54,11 @@ function getJWTSecret(): Uint8Array | null {
   return new TextEncoder().encode(secret);
 }
 
-export function createCanvasMiddleware(config: MiddlewareConfig) {
+export function createCanvasProxy(config: ProxyConfig) {
   const cookieName = config.appId.startsWith("ye-") ? `${config.appId}-session` : `ye-${config.appId}-session`;
   const publicRoutes = [...DEFAULT_PUBLIC_ROUTES, ...(config.publicRoutes ?? [])];
 
-  return async function middleware(request: NextRequest) {
+  return async function proxy(request: NextRequest) {
     const { pathname } = request.nextUrl;
 
     // Writes only from the app's own pages, first of all (public routes such as
@@ -123,7 +125,7 @@ export function createCanvasMiddleware(config: MiddlewareConfig) {
   };
 }
 
-/** Standard middleware matcher config — use this in your middleware.ts export */
-export const canvasMiddlewareConfig = {
+/** Standard proxy matcher config — use this in your proxy.ts export */
+export const canvasProxyConfig = {
   matcher: ["/((?!_next/static|_next/image|favicon.ico|icons).*)"],
 };
