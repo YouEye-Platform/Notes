@@ -8,12 +8,18 @@ import { useTranslations as useInterfaceTranslations } from "next-intl";
  * The native app owns only the trigger button and a sandboxed fullscreen iframe.
  * The YouEye UI /embed routes own drawer/launcher chrome, sizing, scroll,
  * transparency, animation, and outside-click close behavior.
+ *
+ * It acts only on its own two frames' messages: the page holds other frames of the
+ * dashboard (the phone's app list, the bell's, the account menu's), and the drawer's
+ * "All apps" must open one All apps, not one per shell. The frames load only while
+ * the header's buttons show (`useHeaderShown`): a phone has its own shell.
  */
 
 
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { createPortal } from "react-dom";
+import { useHeaderShown } from "./header-shown";
 
 interface AppDrawerProps {
   /** Root UI origin (e.g. https://example.com) from header config `ui_base_url`. */
@@ -46,6 +52,7 @@ function resolveMode(): "light" | "dark" {
 
 function OverlayFrame({
   kind,
+  frameRef,
   active,
   preload,
   base,
@@ -54,6 +61,8 @@ function OverlayFrame({
   focus,
 }: {
   kind: OverlayKind;
+  /** The frame, for the host to tell its messages from other frames'. */
+  frameRef: MutableRefObject<HTMLIFrameElement | null>;
   active: boolean;
   preload: boolean;
   base: string;
@@ -64,7 +73,7 @@ function OverlayFrame({
 }) {
   const translateInterface = useInterfaceTranslations("interface");
 
-  const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const iframeRef = frameRef;
   const [mounted, setMounted] = useState(active || preload);
   const [loaded, setLoaded] = useState(false);
   const src = useMemo(() => (base ? `${base}/embed/${kind}?mode=${mode}` : null), [base, kind, mode]);
@@ -84,7 +93,7 @@ function OverlayFrame({
       { type: "youeye:overlay-visibility", kind, open: active, ...(active && focus ? { focus } : {}) },
       targetOrigin
     );
-  }, [active, focus, kind, src, targetOrigin]);
+  }, [active, focus, iframeRef, kind, src, targetOrigin]);
 
   useEffect(() => {
     if (!mounted || !loaded) return;
@@ -121,6 +130,9 @@ export function AppDrawer({ uiBaseUrl }: AppDrawerProps) {
   const [mode, setMode] = useState<"light" | "dark">("light");
   const [mounted, setMounted] = useState(false);
   const [focusSearch, setFocusSearch] = useState(false);
+  const shown = useHeaderShown();
+  const drawerFrame = useRef<HTMLIFrameElement | null>(null);
+  const launcherFrame = useRef<HTMLIFrameElement | null>(null);
 
   const base = uiBaseUrl ? uiBaseUrl.replace(/\/$/, "") : "";
   const origin = useMemo(() => {
@@ -134,13 +146,16 @@ export function AppDrawer({ uiBaseUrl }: AppDrawerProps) {
 
   useEffect(() => setMounted(true), []);
 
+  // Only while the button shows: on a phone the frames would load for nothing.
   const warmOverlays = useCallback(() => {
-    if (!base) return;
+    if (!base || !shown) return;
     setMode(resolveMode());
     setPrewarm(true);
-  }, [base]);
+  }, [base, shown]);
 
+  // An open takes the page's mode even where the button is hidden (Ctrl+K in an installed app): warming does not.
   const openOverlay = useCallback((kind: OverlayKind, search = false) => {
+    setMode(resolveMode());
     warmOverlays();
     setFocusSearch(search);
     setOverlay(kind);
@@ -159,7 +174,7 @@ export function AppDrawer({ uiBaseUrl }: AppDrawerProps) {
   }, [base, openOverlay]);
 
   useEffect(() => {
-    if (!base || !mounted) return;
+    if (!base || !mounted || !shown) return;
     const idleWindow = window as Window & {
       requestIdleCallback?: (callback: () => void, options?: { timeout?: number }) => number;
       cancelIdleCallback?: (handle: number) => void;
@@ -170,16 +185,20 @@ export function AppDrawer({ uiBaseUrl }: AppDrawerProps) {
     }
     const handle = window.setTimeout(warmOverlays, 600);
     return () => window.clearTimeout(handle);
-  }, [base, mounted, warmOverlays]);
+  }, [base, mounted, shown, warmOverlays]);
 
   useEffect(() => {
     function onMessage(event: MessageEvent) {
       if (origin && event.origin !== origin) return;
+      // Only this drawer's own frames: the phone's app list sends the same messages.
+      const own = [drawerFrame.current, launcherFrame.current].some((frame) => !!frame && event.source === frame.contentWindow);
+      if (!own) return;
       if (event.data?.type === "youeye:close") {
         setOverlay(null);
         return;
       }
       if (event.data?.type === "youeye:overlay-command" && event.data?.command === "open-launcher") {
+        setMode(resolveMode());
         warmOverlays();
         setOverlay("launcher");
       }
@@ -219,6 +238,7 @@ export function AppDrawer({ uiBaseUrl }: AppDrawerProps) {
         <>
           <OverlayFrame
             kind="drawer"
+            frameRef={drawerFrame}
             active={overlay === "drawer"}
             focus={focusSearch ? "search" : undefined}
             preload={prewarm}
@@ -228,6 +248,7 @@ export function AppDrawer({ uiBaseUrl }: AppDrawerProps) {
           />
           <OverlayFrame
             kind="launcher"
+            frameRef={launcherFrame}
             active={overlay === "launcher"}
             preload={prewarm}
             base={base}

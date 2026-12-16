@@ -11,7 +11,7 @@ function read(path) {
 
 test("Notes surfaces launch requirements before using declared permissions", () => {
   const api = read("src/lib/api/index.ts");
-  const layout = read("src/app/layout.tsx");
+  const layout = read("src/app/(app)/layout.tsx");
   const banner = read("src/components/launch-requirements-banner.tsx");
   const health = read("src/app/api/health/route.ts");
   const types = read("src/lib/types/index.ts");

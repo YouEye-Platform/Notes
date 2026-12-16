@@ -7,13 +7,17 @@ import { useTranslations as useInterfaceTranslations } from "next-intl";
  * The native app owns only the trigger button, unread badge, and a sandboxed
  * fullscreen iframe. The YouEye UI /embed/notifications route owns the panel,
  * notification contents, actions, scroll, transparency, and close behavior.
+ *
+ * It acts only on its own frame's messages (the page holds other frames of the
+ * dashboard), and the frame loads only while the bell shows (`useHeaderShown`).
  */
 
 
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { createPortal } from "react-dom";
 import { Bell } from "lucide-react";
+import { useHeaderShown } from "./header-shown";
 
 interface NotificationBellProps {
   initialCount: number;
@@ -29,12 +33,15 @@ function resolveMode(): "light" | "dark" {
 }
 
 function NotificationFrame({
+  frameRef,
   active,
   preload,
   base,
   origin,
   mode,
 }: {
+  /** The frame, for the bell to tell its messages from other frames'. */
+  frameRef: MutableRefObject<HTMLIFrameElement | null>;
   active: boolean;
   preload: boolean;
   base: string;
@@ -43,7 +50,7 @@ function NotificationFrame({
 }) {
   const translateInterface = useInterfaceTranslations("interface");
 
-  const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const iframeRef = frameRef;
   const [mounted, setMounted] = useState(active || preload);
   const [loaded, setLoaded] = useState(false);
   const src = useMemo(() => (base ? `${base}/embed/notifications?mode=${mode}` : null), [base, mode]);
@@ -63,7 +70,7 @@ function NotificationFrame({
       { type: "youeye:overlay-visibility", kind: "notifications", open: active },
       targetOrigin
     );
-  }, [active, src, targetOrigin]);
+  }, [active, iframeRef, src, targetOrigin]);
 
   useEffect(() => {
     if (!mounted || !loaded) return;
@@ -100,6 +107,8 @@ export function NotificationBell({ initialCount, uiBaseUrl }: NotificationBellPr
   const [mode, setMode] = useState<"light" | "dark">("light");
   const [count, setCount] = useState(initialCount);
   const [mounted, setMounted] = useState(false);
+  const shown = useHeaderShown();
+  const frame = useRef<HTMLIFrameElement | null>(null);
 
   const base = uiBaseUrl ? uiBaseUrl.replace(/\/$/, "") : "";
   const origin = useMemo(() => {
@@ -114,11 +123,12 @@ export function NotificationBell({ initialCount, uiBaseUrl }: NotificationBellPr
   useEffect(() => setMounted(true), []);
   useEffect(() => setCount(initialCount), [initialCount]);
 
+  // Only while the bell shows: on a phone the frame would load for nothing.
   const warmPanel = useCallback(() => {
-    if (!base) return;
+    if (!base || !shown) return;
     setMode(resolveMode());
     setPrewarm(true);
-  }, [base]);
+  }, [base, shown]);
 
   const openPanel = useCallback(() => {
     if (!open) warmPanel();
@@ -126,7 +136,7 @@ export function NotificationBell({ initialCount, uiBaseUrl }: NotificationBellPr
   }, [open, warmPanel]);
 
   useEffect(() => {
-    if (!base || !mounted) return;
+    if (!base || !mounted || !shown) return;
     const idleWindow = window as Window & {
       requestIdleCallback?: (callback: () => void, options?: { timeout?: number }) => number;
       cancelIdleCallback?: (handle: number) => void;
@@ -137,11 +147,12 @@ export function NotificationBell({ initialCount, uiBaseUrl }: NotificationBellPr
     }
     const handle = window.setTimeout(warmPanel, 600);
     return () => window.clearTimeout(handle);
-  }, [base, mounted, warmPanel]);
+  }, [base, mounted, shown, warmPanel]);
 
   useEffect(() => {
     function onMessage(event: MessageEvent) {
       if (origin && event.origin !== origin) return;
+      if (!frame.current || event.source !== frame.current.contentWindow) return;
       if (event.data?.type === "youeye:close") {
         setOpen(false);
         return;
@@ -183,6 +194,7 @@ export function NotificationBell({ initialCount, uiBaseUrl }: NotificationBellPr
 
       {mounted && (
         <NotificationFrame
+          frameRef={frame}
           active={open}
           preload={prewarm}
           base={base}

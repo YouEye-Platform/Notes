@@ -3,7 +3,8 @@
 /**
  * PhoneBar — this app on a phone: its own places in YouEye's floating bar, then YouEye's one button. The
  * places are the app's (its header's `navItems`, each with an icon); with fewer than two there is no bar,
- * only YouEye's button in the corner, and the app keeps its screen.
+ * only YouEye's button in the corner, and the app keeps its screen. The app's own pages render it (their
+ * layout, with the header); its embeds (`/embed/…`) render neither.
  */
 
 import Link from "next/link";
@@ -12,7 +13,7 @@ import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { CORNER_BUTTON_CLASS, FLOATING_BAR_CLASS, SLOT_CLASS, pillClassName } from "./tab-parts";
 import { YouEyeButton, type YouEyeButtonProps } from "./youeye-button";
-import { phoneBarShown, phoneShellKind } from "./youeye-links";
+import { phoneShellKind } from "./youeye-links";
 
 export interface PhonePlace {
   label: string;
@@ -27,8 +28,6 @@ export function PhoneBar({ places, ...you }: { places: PhonePlace[] } & YouEyeBu
   const shell = useTranslations("shell");
   const pathname = usePathname() ?? "/";
   const current = (href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
-
-  if (!phoneBarShown(pathname)) return null;
 
   if (phoneShellKind(places) === "corner") {
     return (

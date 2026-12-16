@@ -30,7 +30,9 @@ function files(dir, name) {
     e.isDirectory() ? files(`${dir}/${e.name}`, name) : e.name === name ? [`${dir}/${e.name}`] : []);
 }
 // src/app/api/notes/[id]/route.ts -> /api/notes/x
-const urlPath = (file) => '/' + relative(join(root, 'src/app'), join(root, file)).replace(/\/(route\.ts|page\.tsx)$/, '')
+// A route group's folder, (app), is not part of the URL.
+const urlPath = (file) => '/' + relative(join(root, 'src/app'), join(root, file)).split('/').filter((s) => !/^\(.*\)$/.test(s)).join('/')
+  .replace(/\/(route\.ts|page\.tsx)$/, '')
   .replace(/^(route\.ts|page\.tsx)$/, '').replace(/\[[^\]]+\]/g, 'x');
 
 const proxySource = read('src/proxy.ts');
@@ -56,6 +58,7 @@ const pages = files('src/app', 'page.tsx').filter((file) => !file.startsWith('sr
 
 test('every private route and page refuses a kept cookie once YouEye ID says the session may no longer use Notes', async () => {
   assert.ok(apiRoutes.length > 15 && pages.length > 5, 'the routes are found');
+  assert.ok(pages.map(urlPath).includes('/') && pages.map(urlPath).every((path) => !path.includes('(')), 'the pages are checked at their URLs (a route group adds nothing)');
   for (const file of [...apiRoutes, ...pages]) {
     const path = urlPath(file);
     if (isPublic(path)) continue;
@@ -132,7 +135,7 @@ test('the no-access page opens without a session and says why, with the dashboar
   const React = require('react');
   const { renderToStaticMarkup } = require('react-dom/server');
   const english = JSON.parse(read('messages/en.json')).interface;
-  const page = load('src/app/no-access/page.tsx', {
+  const page = load('src/app/(app)/no-access/page.tsx', {
     'next-intl/server': { getTranslations: async () => (key) => english[key] ?? `missing ${key}` },
     '@/lib/routes/auth': auth,
   }, { process: { env } });

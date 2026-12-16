@@ -71,9 +71,10 @@ test("native mobile shell renders YouEye's floating phone bar and its one button
   assert.match(button, /initialCount/);
   assert.match(button, /src=\{accountSrc\}/);
   assert.match(button, /src=\{appsSrc\}/);
-  // Room for the bar at the page's end; the bar is never in an embed (phoneBarShown), so an embed gets none.
+  // Room for the bar at the page's end; the bar is never in an embed (the embeds are outside the app pages' layout,
+  // which renders it), so an embed gets none.
   assert.match(globals, /body:has\(\.ye-mobile-shell-only\) \{\n\s+padding-bottom: calc\(90px/);
-  assert.match(bar, /if \(!phoneBarShown\(pathname\)\) return null;/);
+  assert.doesNotMatch(read("src/app/layout.tsx"), /PhoneBar|Header\b/);
 });
 
 test("embed surfaces suppress the top-level mobile account shell", () => {
