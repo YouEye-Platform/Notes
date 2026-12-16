@@ -13,7 +13,8 @@
  * page and take its clicks and keys. While it waits nothing is drawn, so a click or the focus anywhere else
  * ends the wait. No answer within a few seconds of opening: this app's own short menu (`account-fallback.tsx`)
  * for the rest of that open (a late answer never takes its place under the pointer), and a fresh frame for the
- * next one. Hidden, the frame is inert, and what it says, ready aside, is not acted on.
+ * next one. Hidden, the frame is inert, and what it says, ready aside, is not acted on. It is loaded ahead only while
+ * the picture shows (`useHeaderShown`): on a phone YouEye's button has the menu.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -29,6 +30,7 @@ import {
 } from "./youeye-links";
 import { usePlatformBase } from "./youeye-button";
 import { AccountFallback } from "./account-fallback";
+import { useHeaderShown } from "./header-shown";
 
 interface UserMenuProps {
   /** The person's name, for the initials while there is no picture. */
@@ -81,6 +83,7 @@ export function UserMenu({ username, avatarUrl, uiBaseUrl, appId }: UserMenuProp
   const [failedImage, setFailedImage] = useState<string | null>(null);
 
   const base = usePlatformBase(uiBaseUrl);
+  const headerShown = useHeaderShown();
   const origin = useMemo(() => dashboardOrigin(base), [base]);
   const src = useMemo(() => (frameMode ? accountFrameSrc(base, "panel", { mode: frameMode, appId }) : ""), [base, frameMode, appId]);
 
@@ -100,7 +103,7 @@ export function UserMenu({ username, avatarUrl, uiBaseUrl, appId }: UserMenuProp
     setPreload(true);
   }, [base]);
   useEffect(() => {
-    if (!base) return;
+    if (!base || !headerShown) return;
     const idle = window as Window & {
       requestIdleCallback?: (callback: () => void, options?: { timeout?: number }) => number;
       cancelIdleCallback?: (handle: number) => void;
@@ -111,7 +114,7 @@ export function UserMenu({ username, avatarUrl, uiBaseUrl, appId }: UserMenuProp
     }
     const handle = window.setTimeout(warm, 800);
     return () => window.clearTimeout(handle);
-  }, [base, warm]);
+  }, [base, headerShown, warm]);
 
   const post = useCallback(
     (message: unknown) => {

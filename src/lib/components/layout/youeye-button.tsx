@@ -8,7 +8,8 @@
  * (`youeye:resize`), so the sheet fits it and scrolls past the screen. Apps opens the dashboard's app list
  * (`/embed/drawer?surface=sheet`) in a full-height sheet; an older dashboard's list asks for its launcher
  * ("All apps"), which opens in the same sheet. Where each frame is, and what its messages ask, is in
- * `youeye-links.ts`. The frame shows once it has told its height; no answer within a few seconds (a dashboard
+ * `youeye-links.ts`; a message counts only from the frame it belongs to (the page holds the desktop header's frames
+ * too, which send the same ones), the app list's only while its sheet is open. The frame shows once it has told its height; no answer within a few seconds (a dashboard
  * too old to have the menu, a sign-in that ended there): this app's own short menu (`account-fallback.tsx`).
  */
 
@@ -108,6 +109,7 @@ export function YouEyeButton({ username, isAdmin, avatarUrl, initialCount, uiBas
   const unavailable = open && waitedOut === opened;
   const frameShown = height !== null && !unavailable;
   const accountFrame = useRef<HTMLIFrameElement | null>(null);
+  const appsFrameRef = useRef<HTMLIFrameElement | null>(null);
 
   const base = usePlatformBase(uiBaseUrl);
   const origin = useMemo(() => dashboardOrigin(base), [base]);
@@ -142,9 +144,10 @@ export function YouEyeButton({ username, isAdmin, avatarUrl, initialCount, uiBas
         if (account.kind === "sign-out") void signOutOfApp();
         return;
       }
-      // The app list's frame.
-      if (fromAccount || (origin && event.origin !== origin)) return;
-      const message = readSheetMessage(event.data);
+      // The app list's frame, only while its sheet is open: the header's drawer on the same page sends the same
+      // messages, and its "All apps" is the header's own.
+      const fromApps = !!appsFrameRef.current && event.source === appsFrameRef.current.contentWindow;
+      const message = readSheetMessage(event, origin, fromApps, appsOpen);
       if (message?.kind === "close") setAppsOpen(false);
       if (message?.kind === "open-launcher") {
         setOpen(false);
@@ -154,7 +157,7 @@ export function YouEyeButton({ username, isAdmin, avatarUrl, initialCount, uiBas
     }
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [origin, open, unavailable, openApps, initialCount]);
+  }, [origin, open, appsOpen, unavailable, openApps, initialCount]);
 
   const fallback = initials(username);
   const accountSrc = useMemo(() => accountFrameSrc(base, "sheet", { mode: sheetMode, appId }), [base, sheetMode, appId]);
@@ -211,6 +214,7 @@ export function YouEyeButton({ username, isAdmin, avatarUrl, initialCount, uiBas
       <BottomSheet open={appsOpen} onClose={() => setAppsOpen(false)} title={t("apps")} closeLabel={t("close")} tall flush>
         {appsSrc ? (
           <iframe
+            ref={appsFrameRef}
             title={t("appList")}
             src={appsSrc}
             className="min-h-0 w-full flex-1 rounded-b-[28px] border-0 bg-background"

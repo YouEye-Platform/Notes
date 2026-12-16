@@ -86,15 +86,15 @@ test("the dashboard's address loses only trailing slashes", () => {
 });
 
 test("the sheet follows the messages of the 0.6.22 and the 0.6.23 app list", () => {
-  assert.deepEqual(links.readSheetMessage({ type: "youeye:close" }), { kind: "close" });
+  assert.deepEqual(links.readSheetMessage({ origin: "https://box.example", data: { type: "youeye:close" } }, "https://box.example", true, true), { kind: "close" });
   // The 0.6.22 app list has "All apps", which asks its host for the launcher.
-  assert.deepEqual(links.readSheetMessage({ type: "youeye:overlay-command", command: "open-launcher" }), { kind: "open-launcher" });
+  assert.deepEqual(links.readSheetMessage({ origin: "https://box.example", data: { type: "youeye:overlay-command", command: "open-launcher" } }, "https://box.example", true, true), { kind: "open-launcher" });
   assert.equal(
     links.sheetFrameSrc("https://box.example", "launcher", { mode: "light", isAdmin: true }),
     "https://box.example/embed/launcher?surface=sheet&mode=light",
   );
   for (const other of [null, "youeye:close", { type: "youeye:notifications", unread_count: 3 }, { type: "youeye:overlay-command" }]) {
-    assert.equal(links.readSheetMessage(other), null);
+    assert.equal(links.readSheetMessage({ origin: "https://box.example", data: other }, "https://box.example", true, true), null);
   }
   const button = read(join(layoutDir, "youeye-button.tsx"));
   assert.match(button, /message\?\.kind === "open-launcher"/);
@@ -138,15 +138,7 @@ test("this app's header hands the header config to the phone bar and puts the ap
   assert.match(header, /avatarUrl=\{headerConfig\?\.user\?\.avatar_url\}/);
   assert.match(header, /const places = phonePlaces\(navItems,/);
   assert.match(header, /places=\{places\}/);
-  const layout = read("src/app/layout.tsx");
+  const layout = read("src/app/(app)/layout.tsx");
   assert.doesNotMatch(layout, /navItems=\{\[\s*\{/, "no places with icons today, so YouEye's button stands in the corner");
 });
 
-test("the phone bar stays off the app's embeds, so a widget or card gets no room for it at its end", () => {
-  for (const path of ["/embed/widget/recent", "/embed/timeline/item", "/embed/settings", "/embed"]) {
-    assert.equal(links.phoneBarShown(path), false, path);
-  }
-  for (const path of ["/", "/settings", "/embedded-notes", "/notes/embed/x", null, undefined]) {
-    assert.equal(links.phoneBarShown(path), true, String(path));
-  }
-});

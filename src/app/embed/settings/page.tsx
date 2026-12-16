@@ -2,7 +2,7 @@
 
 import { Suspense } from "react";
 import { Loader2 } from "lucide-react";
-import { NotesSettingsPanel } from "@/app/settings/settings-panel";
+import { NotesSettingsPanel } from "@/app/(app)/settings/settings-panel";
 
 export default function SettingsEmbedPage() {
   return (

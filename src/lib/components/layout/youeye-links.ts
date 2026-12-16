@@ -48,14 +48,26 @@ export function sheetFrameSrc(
   return `${base}/embed/${frame}?${params.toString()}`;
 }
 
-/** What a message from one of the dashboard's frames asks of the sheet. */
+/** What a message from the app list's frame asks of the sheet. */
 export type SheetMessage =
   | { kind: "close" }
   | { kind: "open-launcher" };
 
-export function readSheetMessage(data: unknown): SheetMessage | null {
-  if (!data || typeof data !== "object") return null;
-  const message = data as { type?: unknown; command?: unknown };
+/**
+ * The app list's message, when it comes from the dashboard's origin (`origin`, from `dashboardOrigin`), from the
+ * sheet's own frame (`fromFrame`) and while that sheet is open (`open`); null for anything else. The page holds
+ * other frames of the dashboard (the header's drawer, launcher, bell and account menu), which send the same
+ * messages: the drawer's "All apps" is for the header's own All apps, and must not open this sheet too.
+ */
+export function readSheetMessage(
+  event: { origin: string; data: unknown },
+  origin: string,
+  fromFrame: boolean,
+  open: boolean,
+): SheetMessage | null {
+  if (!origin || event.origin !== origin || !fromFrame || !open) return null;
+  const message = event.data as { type?: unknown; command?: unknown } | null;
+  if (!message || typeof message !== "object") return null;
   if (message.type === "youeye:close") return { kind: "close" };
   if (message.type === "youeye:overlay-command" && message.command === "open-launcher") {
     return { kind: "open-launcher" };
@@ -184,13 +196,11 @@ export function anchorOf(element: Element | null): { top: number; right: number;
 }
 
 /**
- * Whether the phone bar belongs on this page: not on the app's embeds (`/embed/…`: widgets, timeline cards,
- * settings frames). The root layout renders the header there too, and a bar in the page, even hidden, gave
- * the embed's body the bar's room at its end: a card on the dashboard grew by that much blank space.
+ * Where the phone's shell (the floating bar, YouEye's button) stands in for the desktop header: a narrow window
+ * or the installed app. The same query as the stylesheet's, which hides the header's buttons there; their
+ * overlay frames (the drawer, All apps, the bell's list, the account menu) load only where the header shows.
  */
-export function phoneBarShown(pathname: string | null | undefined): boolean {
-  return !/^\/embed(\/|$)/.test(pathname ?? "/");
-}
+export const PHONE_SHELL_MEDIA = "(max-width: 640px), (display-mode: standalone)";
 
 /** The floating bar with the app's places and YouEye's button at the end, or only YouEye's button in the
  *  corner when the app has fewer than two places. */
