@@ -53,7 +53,7 @@ test("the source tree carries only the release line, never a build version", () 
   assert.match(line, /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/);
   assert.equal(pkg.version, "0.0.0");
   assert.match(yaml, /^version: 0\.0\.0$/m);
-  assert.equal(pkg.packageManager, "pnpm@12.29.0");
+  assert.equal(pkg.packageManager, "pnpm@12.30.1");
   assert.match(yaml, /https:\/\/github\.com\/YouEye-Platform\/Notes/);
   assert.doesNotMatch(yaml, /^\s*repo:/m, "the install manifest names no repository");
 });

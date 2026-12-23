@@ -52,7 +52,7 @@ app_require_source_tree() {
 app_require_pnpm() {
     app_require_command node; app_require_command pnpm; app_require_command tar
     local actual; actual="$(pnpm --version)"
-    [[ $actual == 12.29.0 ]] || app_build_fail "pnpm 12.29.0 is required; found $actual"
+    [[ $actual == 12.30.1 ]] || app_build_fail "pnpm 12.30.1 is required; found $actual"
     [[ -n ${YOUEYE_PNPM_STORE_DIR:-} && -d $YOUEYE_PNPM_STORE_DIR ]] || app_build_fail 'YOUEYE_PNPM_STORE_DIR must select the reviewed shared content-addressed store'
 }
 app_find_standalone_root() {
