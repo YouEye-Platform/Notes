@@ -1,5 +1,6 @@
 import { createRemoteJWKSet, decodeProtectedHeader, jwtVerify } from 'jose';
 import { query } from '@/lib/db/client';
+import { runMigrations } from '@/lib/db/migrate';
 
 export const runtime = 'nodejs';
 
@@ -45,13 +46,9 @@ export async function POST(request: Request) {
       || Object.keys((payload.events as Record<string, unknown>)[EVENT] as object).length !== 0) {
       throw new Error('Invalid logout claims');
     }
-    await query(`CREATE TABLE IF NOT EXISTS oidc_logout_events (
-      issuer text NOT NULL, jti text NOT NULL, session_id text NOT NULL,
-      subject text NOT NULL, issued_at bigint, received_at timestamptz NOT NULL DEFAULT now(),
-      PRIMARY KEY (issuer, jti))`);
+    await runMigrations();
     // Older events have no signed cutoff and continue to deny that session
     // conservatively. New events use signed issue time, never receipt time.
-    await query('ALTER TABLE oidc_logout_events ADD COLUMN IF NOT EXISTS issued_at bigint');
     const inserted = await query<{ jti: string }>(
       `INSERT INTO oidc_logout_events(issuer, jti, session_id, subject, issued_at)
        VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING RETURNING jti`,

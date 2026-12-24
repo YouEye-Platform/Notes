@@ -137,6 +137,16 @@ out of source, browser bundles and logs. Public health/manifests do not need a
 service credential. Rotation and restore reinject a credential and prove it
 before marking integration ready.
 
+## Database setup
+
+The first request after a start creates or completes the schema
+(`runMigrations` in `src/lib/db/migrate.ts`). Requests that arrive together
+share that one setup, and a lock in the app's database keeps a second process
+out of it. After a failure the next request runs it again. New statements go
+into `createSchema`; each commits by itself and must be repeatable (`IF NOT
+EXISTS`). `pnpm test` checks this on a throwaway PostgreSQL when its server
+programs are installed.
+
 ## Web build baseline
 
 Use Node 26.15.1 and pnpm 12.30.1 with the committed frozen lockfile.
