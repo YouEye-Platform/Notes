@@ -1,10 +1,25 @@
-import { query } from "./client";
+import { withLock, type Query } from "./client";
 
-let migrated = false;
+// The setup's advisory lock in this app's own database ("Note" in ASCII). Never change it:
+// an old and a new version of the app must take the same lock.
+const SETUP_LOCK = 0x4e6f7465;
 
-export async function runMigrations(): Promise<void> {
-  if (migrated) return;
+let setup: Promise<void> | null = null;
 
+/**
+ * Creates or completes the schema, once per process: requests that arrive together wait for
+ * the same setup. The lock covers another process, and a second copy of this module in this
+ * one. After a failure the next caller runs it again, so every statement must be repeatable.
+ */
+export function runMigrations(): Promise<void> {
+  setup ??= withLock(SETUP_LOCK, createSchema).catch((error) => {
+    setup = null;
+    throw error;
+  });
+  return setup;
+}
+
+async function createSchema(query: Query): Promise<void> {
   await query(`
     CREATE TABLE IF NOT EXISTS folders (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -120,5 +135,20 @@ export async function runMigrations(): Promise<void> {
   await query(`CREATE INDEX IF NOT EXISTS idx_notes_reminder_at ON notes(reminder_at) WHERE reminder_at IS NOT NULL`);
   await query(`CREATE INDEX IF NOT EXISTS idx_notes_note_type ON notes(note_type)`);
 
-  migrated = true;
+  // --- Sign-outs that YouEye ID delivered ---
+  await query(`
+    CREATE TABLE IF NOT EXISTS oidc_logout_events (
+      issuer text NOT NULL, jti text NOT NULL, session_id text NOT NULL,
+      subject text NOT NULL, issued_at bigint, received_at timestamptz NOT NULL DEFAULT now(),
+      PRIMARY KEY (issuer, jti)
+    )
+  `);
+  // Asked first: ALTER TABLE waits for every reader, such as a running backup, also when the column is there.
+  await query(`
+    DO $$ BEGIN
+      IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='oidc_logout_events' AND column_name='issued_at') THEN
+        ALTER TABLE oidc_logout_events ADD COLUMN issued_at bigint;
+      END IF;
+    END $$
+  `);
 }

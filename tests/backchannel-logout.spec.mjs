@@ -35,6 +35,7 @@ vm.runInNewContext(code, {
       if (sql.startsWith('SELECT')) return { rows: [ledger.get(`${params[0]}:${params[1]}`)] };
       return { rows: [] };
     } };
+    if (name === '@/lib/db/migrate') return { runMigrations: async () => { queries.push('setup'); } };
     throw new Error(`Unexpected dependency ${name}`);
   },
 });

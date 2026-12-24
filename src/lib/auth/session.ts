@@ -119,7 +119,7 @@ export async function getSession(appId?: string): Promise<SessionPayload | null>
     );
     if (revoked?.revoked) return null;
   } catch (error) {
-    // Older installations create this table on their first notification.
+    // The database setup, which creates this table, may not have run yet.
     if (!error || typeof error !== 'object' || !('code' in error) || error.code !== '42P01') return null;
   }
   return (await checkIdentitySession(session)) === "live" ? session : null;
